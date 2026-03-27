@@ -1,0 +1,21 @@
+
+services:
+  metrics-server:
+    build: .
+    container_name: system-metrics-server
+    ports:
+      - "8081:8081"
+    volumes:
+      # Mount host's /proc as read-only so container can read CPU/memory stats
+      - /proc:/host/proc:ro
+      # Mount host's root filesystem to measure disk usage
+      - /:/host:ro
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

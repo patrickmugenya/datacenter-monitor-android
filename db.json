@@ -1,0 +1,8 @@
+{
+  "metrics": {
+    "cpu": "45%",
+    "memory": "60%",
+    "disk": "70%",
+    "status": "online"
+  }
+}

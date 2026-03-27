@@ -1,0 +1,166 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                    VOLUME MOUNT ARCHITECTURE DIAGRAM                       ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              HOST SYSTEM                                    │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  /proc/stat                  ← CPU statistics                       │   │
+│  │  /proc/meminfo               ← Memory statistics                    │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                           │                                                 │
+│                           │ Mounted as READ-ONLY                            │
+│                           │ Volume: /proc:/host/proc:ro                     │
+│                           ▼                                                 │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  /                           ← Root filesystem                      │   │
+│  │    ├── /home                                                         │   │
+│  │    ├── /var                                                          │   │
+│  │    ├── /etc                                                          │   │
+│  │    └── ...                   ← Disk usage measured here             │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                           │                                                 │
+│                           │ Mounted as READ-ONLY                            │
+│                           │ Volume: /:/host:ro                              │
+│                           ▼                                                 │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                    DOCKER CONTAINER                                  │  │
+│  │  ┌────────────────────────────────────────────────────────────────┐ │  │
+│  │  │  Container Filesystem                                          │ │  │
+│  │  │                                                                 │ │  │
+│  │  │  /host/proc/stat      ← Reads HOST CPU stats                   │ │  │
+│  │  │  /host/proc/meminfo   ← Reads HOST memory stats                │ │  │
+│  │  │  /host/               ← Measures HOST disk usage                │ │  │
+│  │  │                                                                 │ │  │
+│  │  │  /app/                                                          │ │  │
+│  │  │    ├── app.py         ← Flask application                       │ │  │
+│  │  │    ├── metrics.py     ← Metrics collector                       │ │  │
+│  │  │    └── ...                                                      │ │  │
+│  │  └────────────────────────────────────────────────────────────────┘ │  │
+│  │                                                                        │  │
+│  │  ┌────────────────────────────────────────────────────────────────┐ │  │
+│  │  │  Flask App (Gunicorn)                                          │ │  │
+│  │  │  Listening on: 0.0.0.0:8080                                    │ │  │
+│  │  │                                                                 │ │  │
+│  │  │  Endpoints:                                                     │ │  │
+│  │  │    GET /health  → {"status": "ok"}                             │ │  │
+│  │  │    GET /metrics → {cpu, memory, disk, ...}                     │ │  │
+│  │  └────────────────────────────────────────────────────────────────┘ │  │
+│  │                           │                                            │  │
+│  │                           │ Port Mapping: 8080:8080                    │  │
+│  │                           ▼                                            │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                           │                                                 │
+│                           │ Exposed to Host Network                         │
+│                           ▼                                                 │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │  Host Network: localhost:8080                                        │  │
+│  │                                                                        │  │
+│  │  Available to:                                                         │  │
+│  │    • Browser:  http://localhost:8080/metrics                          │  │
+│  │    • curl:     curl http://localhost:8080/metrics                     │  │
+│  │    • Apps:     HTTP GET request to server_ip:8080/metrics             │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                           DATA FLOW DIAGRAM                                ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+  HTTP Request
+  ───────────────────────►
+                          ┌─────────────────────────────────────┐
+  Client                  │  Flask App (Container)              │
+  (Browser/App)           │                                     │
+                          │  1. Request arrives at /metrics     │
+                          │                                     │
+                          │  2. Call get_all_metrics()          │
+                          │     │                                │
+                          │     ├─► get_cpu_percent()           │
+                          │     │   └─► Read /host/proc/stat    │
+                          │     │                                │
+                          │     ├─► get_memory_percent()        │
+                          │     │   └─► Read /host/proc/meminfo │
+                          │     │                                │
+                          │     └─► get_disk_percent()          │
+                          │         └─► statvfs('/host')        │
+                          │                                     │
+                          │  3. Aggregate data into JSON        │
+                          │                                     │
+                          │  4. Return response                 │
+                          └─────────────────────────────────────┘
+  ◄───────────────────────
+  HTTP Response
+  {
+    "cpu": "15.2%",
+    "memory": "45.8%",
+    "disk": "62.3%",
+    ...
+  }
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                        SECURITY & PERMISSIONS                              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+  Volume Mounts: READ-ONLY (:ro)
+  ─────────────────────────────────────────────────────────────────
+  • Container CANNOT modify host files
+  • Container CANNOT write to /proc or /
+  • Prevents accidental or malicious system changes
+  • Industry best practice for monitoring containers
+
+  Why These Mounts Are Safe:
+  ─────────────────────────────────────────────────────────────────
+  ✓ /proc contains runtime system info (not sensitive data)
+  ✓ Read-only access prevents any modifications
+  ✓ Standard practice for monitoring tools
+  ✓ Used by tools like Prometheus Node Exporter, cAdvisor
+
+  What the Container CAN Do:
+  ─────────────────────────────────────────────────────────────────
+  ✓ Read CPU usage from /proc/stat
+  ✓ Read memory usage from /proc/meminfo
+  ✓ Calculate disk space from statvfs()
+  ✓ Serve metrics via HTTP API
+
+  What the Container CANNOT Do:
+  ─────────────────────────────────────────────────────────────────
+  ✗ Modify host files
+  ✗ Access user data (unless explicitly mounted)
+  ✗ Change system configuration
+  ✗ Execute host processes
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                            DEPLOYMENT OPTIONS                              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+  Development (Current Setup):
+  ────────────────────────────────────────────────────────────────
+  • docker-compose.yml with local bind mounts
+  • Good for testing and development
+  • Easy to start/stop/rebuild
+
+  Production Options:
+  ────────────────────────────────────────────────────────────────
+  1. Systemd Service + Docker
+     • Create systemd unit file
+     • Auto-restart on failure
+     • Start on boot
+
+  2. Kubernetes Deployment
+     • DaemonSet for per-node monitoring
+     • Volume mounts via hostPath
+     • Service discovery
+
+  3. Docker Swarm
+     • Global service mode
+     • Built-in load balancing
+     • Multi-host support
+
+  4. Standalone Binary (without Docker)
+     • Run Python directly on host
+     • No container overhead
+     • Simpler for single-server deployments
+
+═══════════════════════════════════════════════════════════════════════════════

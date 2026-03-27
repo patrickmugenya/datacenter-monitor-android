@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">DataCenter Monitor</string>
+
+    <string name="cpu_label">CPU: %1$s</string>
+    <string name="status_label">Status: %1$s</string>
+    <string name="memory_display">Memory: %1$s (%2$.1fMB / %3$.1fMB)</string>
+    <string name="disk_display">Disk: %1$s (%2$.2fGB / %3$.2fGB)</string>
+    <string name="label_cpu">CPU</string>
+    <string name="label_memory">Memory</string>
+    <string name="label_disk">Disk</string>
+
+    <string name="cpu_default">CPU: &#8230;</string>
+    <string name="memory_default">Memory: &#8230;</string>
+    <string name="disk_default">Disk: &#8230;</string>
+    <string name="status_default">Status: Connecting&#8230;</string>
+
+    <string name="status_offline">Status: Offline</string>
+</resources>
