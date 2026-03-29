@@ -3,12 +3,12 @@ package com.patrickmugenya.datacentermonitor
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.util.Log
-import android.view.View                                   // ✅ fixes Unresolved reference 'View'
+import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.graphics.drawable.DrawableCompat      // ✅ fixes deprecated setColorFilter
-import androidx.core.graphics.toColorInt                   // ✅ fixes toColorInt suggestions
+import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.graphics.toColorInt
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -74,7 +74,7 @@ class MainActivity : AppCompatActivity() {
                         cpuText.text = data.cpu
                         applyProgressColor(cpuProgress, cpuPercent)
 
-                        val isOnline = data.status.lowercase() == "online"
+                        val isOnline = data.status.lowercase() == "running"
                         val statusColor = if (isOnline) "#4CAF50".toColorInt()
                         else          "#F44336".toColorInt()
                         setDotColor(statusColor)

@@ -4,7 +4,7 @@ services:
     build: .
     container_name: system-metrics-server
     ports:
-      - "8081:8081"
+      - "8081:8080"
     volumes:
       # Mount host's /proc as read-only so container can read CPU/memory stats
       - /proc:/host/proc:ro
@@ -14,7 +14,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
